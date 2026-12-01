@@ -3,7 +3,8 @@
 # `<!-- readme-test: skip -->` is not run (Pkg commands, code that needs the repo
 # checkout). Non-Julia blocks (```bash, ```text, ```math) are never run.
 @testset "README examples" begin
-    readme = read(joinpath(@__DIR__, "..", "README.md"), String)
+    # Windows checkouts may have CRLF line endings; the pattern below expects \n
+    readme = replace(read(joinpath(@__DIR__, "..", "README.md"), String), "\r\n" => "\n")
     blocks = [m[2] for m in eachmatch(r"(<!-- readme-test: skip -->\n)?```julia\n(.*?)```"s, readme)
               if m[1] === nothing]
     @test !isempty(blocks)  # at least the Quick Start
