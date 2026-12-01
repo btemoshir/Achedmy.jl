@@ -117,6 +117,10 @@ sol = solve_dynamics!(
 The time grid is adaptive. `dtini` sets the initial step and `dtmax` caps the
 step size; see [`solve_dynamics!`](@ref) for all options.
 
+`solve_dynamics!` prints nothing by default. Pass `verbose = true` to print the
+time reached at every accepted step, and the solver's run time and allocations
+at the end, e.g. to follow a long run.
+
 ### Choosing an Approximation Method
 
 | Method | Speed | Accuracy | When to Use |
@@ -125,6 +129,27 @@ step size; see [`solve_dynamics!`](@ref) for all options.
 | **MCA** | ⚡⚡⚡ | ⭐⭐ | Weak fluctuations, perturbative regime |
 | **SBR** | ⚡⚡ | ⭐⭐⭐ | Reaction independent fluctuations, moderate coupling |
 | **gSBR** | ⚡ | ⭐⭐⭐⭐ | Strong coupling, cross-species cross-reaction correlations |
+
+- **MAK** (mass-action kinetics): standard mean-field theory, no fluctuations.
+  A quick baseline; poor for small copy numbers.
+- **MCA** (mode coupling approximation): includes correlations through mode
+  coupling terms. For the very weak coupling regime, where binary reaction rates
+  are small compared to first-order rates.
+- **SBR** (self-consistent bubble resummation): self-consistent treatment of the
+  bubble terms in the response kernel, but reactions are treated independently
+  and cross-species responses are neglected. Only with `"single"` responses.
+  For systems where fluctuations from different reactions and cross-species
+  responses are weak.
+- **gSBR** (generalized SBR): full self-consistent treatment including cross
+  reactions and cross-species correlations and responses, with `"single"`
+  (diagonal self-energies) or `"cross"` (full self-energies) responses. The
+  most accurate, validated against the master equation, and the most expensive.
+
+**Recommendation:** if accuracy is the main concern from the outset, start with
+gSBR unless computational cost is prohibitive, especially for systems with
+strong couplings or small molecule numbers. Otherwise, start with MAK and move
+to SBR, then gSBR with single-species and then cross-species responses, as
+needed (see [Issue: Negative variances or diverging solutions](@ref)).
 
 ## Step 5: Access Results
 
@@ -200,6 +225,16 @@ heatmap(times, times, N_PP,
 2. Decrease tolerances (e.g. `atol=1e-5, rtol=1e-4`)
 3. Use `"cross"` response type for strongly coupled species
 4. Check if initial conditions are in valid regime
+
+### Issue: Negative variances or diverging solutions
+
+**Solutions:**
+1. Decrease tolerances (`atol`, `rtol`)
+2. Check that the initial conditions are physical (non-negative)
+3. Try MAK first, then SBR, then gSBR with single-species and then
+   cross-species responses
+4. Cross-species gSBR can be more stable than single-species gSBR or SBR
+5. Decrease `dtmax` to force smaller time steps
 
 ### Issue: Memory errors
 
