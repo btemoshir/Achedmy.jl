@@ -34,12 +34,15 @@ Solve the memory-corrected dynamics for a chemical reaction network.
 - `γ::Float64 = 9//10`: Safety factor for step size adaptation
 - `kmax_vie::Int = k_max ÷ 2`: Maximum order for Volterra integral equations
 
+## Output
+- `verbose::Bool = false`: Print the time `t` reached at every accepted step, and the
+  solver's run time and allocations at the end
+
 # Returns
 
-- `sol`: Solution object from `kbsolve!` with fields:
+- `sol`: Named tuple returned by `kbsolve!`, with fields:
   - `t::Vector{Float64}`: Adaptive time grid
   - `w::Vector{Vector{Float64}}`: Integration weights at each time step
-  - `retcode::Symbol`: Solution status (`:Success` if converged)
 
 # Side Effects
 
@@ -120,7 +123,7 @@ sol = solve_dynamics!(
 
 # Extract results (sol is a named tuple: sol.t is the adaptive time grid)
 using LinearAlgebra  # for diag
-time = sol.t
+times = sol.t
 mean_product = variables.μ[4, :]  # P(t)
 variance_product = diag(variables.N[4,4,:,:])  # Var[P(t)]
 response_SE = variables.R[1,2,:,:]  # How S responds to a perturbation of E
@@ -129,12 +132,12 @@ response_SE = variables.R[1,2,:,:]  # How S responds to a perturbation of E
 using PyPlot
 figure(figsize=(10,4))
 subplot(121)
-plot(time, mean_product)
+plot(times, mean_product)
 xlabel("Time")
 ylabel("⟨P(t)⟩")
 
 subplot(122)
-plot(time, variance_product)
+plot(times, variance_product)
 xlabel("Time")
 ylabel("Var[P(t)]")
 ```
@@ -164,6 +167,7 @@ ylabel("Var[P(t)]")
 **Problem**: Simulation takes too long
 
 **Solutions**:
+- Pass `verbose = true` to see how far the solver has got
 - Increase tolerances to `atol=1e-2`, `rtol=1e-1`
 - Switch from `"cross"` to `"single"` response type
 - Use `SBR` or `MCA` instead of `gSBR`
@@ -181,7 +185,7 @@ ylabel("Var[P(t)]")
 - [KadanoffBaym.jl](https://nonequilibriumdynamics.github.io/KadanoffBaym.jl/): Underlying solver
 - [Catalyst.jl](https://docs.sciml.ai/Catalyst/stable/): Reaction network DSL
 """
-function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart=0., atol=1e-3, rtol=1e-2, k_max = 12, dtini = 0.0, dtmax = Inf, qmax=5, qmin=1 // 5, γ=9 // 10, kmax_vie = k_max ÷ 2)
+function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart=0., atol=1e-3, rtol=1e-2, k_max = 12, dtini = 0.0, dtmax = Inf, qmax=5, qmin=1 // 5, γ=9 // 10, kmax_vie = k_max ÷ 2, verbose=false)
     
     #Define which self-energy to use:
     if variables.response_type == "single"
@@ -207,8 +211,11 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
         end
     end
 
+    # Progress output: KadanoffBaym calls `stop` after every accepted step
+    stop = verbose ? (x -> (println("t: $(x[end])"); flush(stdout); false)) : (x -> false)
+
     if variables.response_type == "single"
-        @time sol = kbsolve!(
+        solve = () -> kbsolve!(
         (x...) -> fv!(structure, variables, x...),
         (x...) -> fd!(structure, variables, x...),
         [variables.R],
@@ -216,10 +223,11 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
         callback =  sE,
         atol = atol,
         rtol = rtol,
-        stop = x -> (println("t: $(x[end])"); flush(stdout); false),
+        stop = stop,
         v0 = [variables.μ],
         f1! = (x...) -> f1!(structure, variables, x...),
         kmax = k_max, dtini = dtini, dtmax = dtmax, qmax = qmax, qmin = qmin, γ = γ,kmax_vie=kmax_vie)
+        sol = verbose ? (@time solve()) : solve()
 
         #Calculate C here separately for the calculation at the last time step!
         if isdefined(variables, :C)
@@ -277,7 +285,7 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
         end
                 
     elseif variables.response_type == "cross"
-        @time sol = kbsolve!(
+        solve = () -> kbsolve!(
         (x...) -> fv_cross!(structure, variables, x...),
         (x...) -> fd!(structure, variables, x...),
         [variables.R],
@@ -285,10 +293,11 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
         callback =  sE,
         atol = atol,
         rtol = rtol,
-        stop = x -> (println("t: $(x[end])"); flush(stdout); false),
+        stop = stop,
         v0 = [variables.μ],
         f1! = (x...) -> f1!(structure, variables, x...),
         kmax = k_max, dtini = dtini, dtmax = dtmax, qmax = qmax, qmin = qmin, γ = γ,kmax_vie=kmax_vie)
+        sol = verbose ? (@time solve()) : solve()
 
         #Calculate C here separately for the calculation at the last time step!
         if isdefined(variables, :C)

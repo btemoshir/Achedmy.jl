@@ -368,6 +368,36 @@ sol = solve_dynamics!(structure_gene, ReactionVariables(structure_gene, "single"
     selfEnergy="SBR")  # Instead of gSBR
 ```
 
+### Parameter Sweeps
+
+`external_initialization` overrides a network's default values for one
+`ReactionStructure`, without changing the network itself:
+
+```julia
+@unpack kf = rn_enzyme
+kf_values = [0.5, 1.0, 2.0]
+
+results = map(kf_values) do k
+    structure = ReactionStructure(rn_enzyme; external_initialization = Dict(kf => k))
+    variables = ReactionVariables(structure, "cross")
+    sol = solve_dynamics!(structure, variables, selfEnergy = "gSBR", tmax = 10.0)
+    (sol = sol, variables = variables)
+end
+```
+
+The runs are independent, so they can run in parallel. Start Julia with
+several threads (e.g. `julia -t 4`) and use `Threads.@threads`:
+
+```julia
+results = Vector{Any}(undef, length(kf_values))
+Threads.@threads for n in eachindex(kf_values)
+    structure = ReactionStructure(rn_enzyme; external_initialization = Dict(kf => kf_values[n]))
+    variables = ReactionVariables(structure, "cross")
+    sol = solve_dynamics!(structure, variables, selfEnergy = "gSBR", tmax = 10.0)
+    results[n] = (sol = sol, variables = variables)
+end
+```
+
 ### Saving and Loading Results
 
 ```julia
@@ -414,6 +444,69 @@ lags, C_S = lag_correlation(variables_enzyme, 1)  # Substrate autocorrelation
 plot(lags, C_S, marker=:circle, label="C_S(k)",
     xlabel="Lag k (time steps)", ylabel="Correlation")
 ```
+
+## Example Notebooks
+
+The [`examples/`](https://github.com/btemoshir/Achedmy.jl/tree/main/examples)
+directory of the repository has Jupyter notebooks for three systems, which
+compare Achedmy with other methods:
+
+- **Gene regulation** (`gene_regulation.ipynb`): a telegraph model of gene
+  switching. Compares gSBR, MAK, LNA and the master equation, and shows the
+  corrections to mean-field theory and the importance of memory in bursty
+  dynamics.
+- **Enzyme kinetics** (`enzyme_kinetics.ipynb`): Michaelis-Menten kinetics with
+  4 species. Compares gSBR, MAK, MCA, LNA, the master equation and Gillespie
+  simulations, including cross-correlations and cross-responses.
+- **SIR infection dynamics** (`SIR_infection_dynamics.ipynb`): epidemic
+  spreading in a finite population. Mass-action kinetics predicts that the
+  infection reaches the entire population, while gSBR, like the exact master
+  equation, predicts that on average about half of the susceptibles are never
+  infected.
+
+### Running the Notebooks
+
+The notebooks have their own environment, `examples/Project.toml`, which uses
+the checked-out copy of Achedmy. From the repository root, install it once and
+start Jupyter in `examples/`:
+
+```bash
+julia --project=examples -e 'using Pkg; Pkg.instantiate()'
+cd examples/
+jupyter notebook enzyme_kinetics.ipynb
+```
+
+The Julia kernel must run Julia 1.12 or later. A kernel installed with IJulia's
+default `--project=@.` uses `examples/Project.toml` automatically:
+
+```bash
+julia +1.12 -e 'using Pkg; Pkg.add("IJulia"); using IJulia; installkernel("Julia")'
+```
+
+The notebooks load pre-computed results from `data/`, which is not in the
+repository.
+
+### Notebook Dependencies
+
+`examples/Project.toml` adds these packages to Achedmy's own:
+
+| Package | Used for |
+|---|---|
+| PyPlot, LaTeXStrings | Plotting and LaTeX labels |
+| PyCall, Conda | Python interop for the master equation and EMRE/LNA comparisons |
+| Serialization | Loading the saved results in `data/` |
+| DifferentialEquations | Michaelis-Menten QSS comparison (enzyme notebook) |
+| CSV, DataFrames | Saved moment-closure results (enzyme notebook) |
+| GraphMakie, CairoMakie | Network diagrams (`plot_network`) |
+
+The master-equation (cheMASTER) and EMRE/LNA comparisons call the Python code in
+[`extras/other_dynamics`](https://github.com/btemoshir/Achedmy.jl/tree/main/extras/other_dynamics)
+through PyCall; its Python needs numpy, scipy and tqdm.
+
+MomentClosure, used for the normal-closure comparison, can't be installed in the
+same environment as Achedmy: its dependencies need RecursiveArrayTools 4, while
+KadanoffBaym needs version 3. Those notebook cells are commented out; run them
+in a separate environment with Catalyst, MomentClosure and OrdinaryDiffEq.
 
 ## Next Steps
 

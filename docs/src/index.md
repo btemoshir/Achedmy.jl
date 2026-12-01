@@ -95,6 +95,19 @@ M. Harsh and P. Sollich, [*Dynamical Variational Theory of Stochastic Reaction N
 }
 ```
 
+## Author and Acknowledgments
+
+Achedmy.jl is written by Moshir Harsh ([@btemoshir](https://github.com/btemoshir)).
+The work was done at the Institute for Theoretical Physics, University of
+Göttingen; current affiliation: Harvard Medical School, Harvard University.
+Please report bugs and request features on the
+[GitHub Issues](https://github.com/btemoshir/Achedmy.jl/issues) page.
+
+Achedmy builds on [Catalyst.jl](https://docs.sciml.ai/Catalyst/stable/) from the
+SciML ecosystem and uses
+[KadanoffBaym.jl](https://nonequilibriumdynamics.github.io/KadanoffBaym.jl/stable/)
+to integrate the memory equations.
+
 ## Index
 
 ```@index
