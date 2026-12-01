@@ -32,6 +32,32 @@
         # Test that means are always positive
         @test all(variables.μ[end] .>= 0)
     end
+
+    @testset "verbose keyword" begin
+        bd_system = @reaction_network begin
+            @species X(t) = 10.0
+            @parameters k_birth = 1.0 k_death = 0.5
+            (k_birth), 0 --> X
+            (k_death), X --> 0
+        end
+
+        # Capture what solve_dynamics! prints to stdout
+        function printed(; kwargs...)
+            structure = Achedmy.ReactionStructure(bd_system)
+            variables = Achedmy.ReactionVariables(structure, "single")
+            mktemp() do _, io
+                redirect_stdout(io) do
+                    Achedmy.solve_dynamics!(structure, variables; selfEnergy = "MAK", tmax = 1.0, kwargs...)
+                end
+                flush(io)
+                seekstart(io)
+                read(io, String)
+            end
+        end
+
+        @test isempty(printed())                     # quiet by default
+        @test occursin("t: ", printed(verbose = true))  # per-step progress on request
+    end
     
     @testset "gSBR - Gene Regulation" begin
         gene_system = @reaction_network begin
