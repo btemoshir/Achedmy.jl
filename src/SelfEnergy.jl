@@ -1,3 +1,6 @@
+# Inverse integration weight; zero at the first time point, where the weight is zero
+_invw(h) = iszero(h) ? zero(h) : inv(h)
+
 include("BlockOp.jl")
 include("Cmn.jl")
 
@@ -90,9 +93,9 @@ function self_energy_mak_noC!(structure, variables, times, h1, h2 , t, t′)
                     variables.Σ_μ[i,t,t] = c_mnFULL(structure,variables,temp1,temp0,t)
                     variables.Σ_B[i,t,t] = 2*c_mnFULL(structure,variables,2*temp1,temp0,t)
                 else            
-                    variables.Σ_R[i,t,t] = c_mnFULL(structure,variables,temp1,temp1,t)./h1[t]
-                    variables.Σ_μ[i,t,t] = c_mnFULL(structure,variables,temp1,temp0,t)./h1[t]
-                    variables.Σ_B[i,t,t] = 2*c_mnFULL(structure,variables,2*temp1,temp0,t)./h1[t]
+                    variables.Σ_R[i,t,t] = c_mnFULL(structure,variables,temp1,temp1,t).*_invw(h1[t])
+                    variables.Σ_μ[i,t,t] = c_mnFULL(structure,variables,temp1,temp0,t).*_invw(h1[t])
+                    variables.Σ_B[i,t,t] = 2*c_mnFULL(structure,variables,2*temp1,temp0,t).*_invw(h1[t])
                 end
                     
             end
@@ -114,7 +117,7 @@ function self_energy_mak_noC!(structure, variables, times, h1, h2 , t, t′)
                 if t == 1
                     variables.Σ_μ[i,t,t] = c_mnFULL(structure,variables,temp1,temp0,t)
                 else
-                    variables.Σ_μ[i,t,t] = c_mnFULL(structure,variables,temp1,temp0,t)./h1[t]
+                    variables.Σ_μ[i,t,t] = c_mnFULL(structure,variables,temp1,temp0,t).*_invw(h1[t])
 
                 end
 
@@ -127,8 +130,8 @@ function self_energy_mak_noC!(structure, variables, times, h1, h2 , t, t′)
                         variables.Σ_R[i,i_2,t,t] = c_mnFULL(structure,variables,temp1,temp2,t)
                         variables.Σ_B[i,i_2,t,t] = prod(factorial.(temp1.+temp2)).* c_mnFULL(structure,variables,temp1+temp2,temp0,t+1)
                     else
-                        variables.Σ_R[i,i_2,t,t] = c_mnFULL(structure,variables,temp1,temp2,t)./h1[t]
-                        variables.Σ_B[i,i_2,t,t] = prod(factorial.(temp1.+temp2)).* c_mnFULL(structure,variables,temp1+temp2,temp0,t+1)./h1[t]
+                        variables.Σ_R[i,i_2,t,t] = c_mnFULL(structure,variables,temp1,temp2,t).*_invw(h1[t])
+                        variables.Σ_B[i,i_2,t,t] = prod(factorial.(temp1.+temp2)).* c_mnFULL(structure,variables,temp1+temp2,temp0,t+1).*_invw(h1[t])
                     end                
                 end
             end
@@ -218,9 +221,9 @@ function self_energy_alpha2!(structure, variables, times, h1, h2 , t, t′)
             temp1    = zeros(Int,structure.num_species)
             temp1[i] = 1
 
-            Σ_R_temp[i,t] += c_mnFULL(structure,variables,temp1,temp1,t+1)./h1[t]
-            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1)./h1[t]
-            Σ_B_temp[i,t] += 2*c_mnFULL(structure,variables,2*temp1,temp0,t+1)./h1[t]
+            Σ_R_temp[i,t] += c_mnFULL(structure,variables,temp1,temp1,t+1).*_invw(h1[t])
+            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1).*_invw(h1[t])
+            Σ_B_temp[i,t] += 2*c_mnFULL(structure,variables,2*temp1,temp0,t+1).*_invw(h1[t])
 
             # for n ∈ structure.n_list_union
             for n ∈ structure.m_list_union
@@ -330,9 +333,9 @@ function self_energy_SBR!(structure, variables, times, h1, h2 , t, t′)
             temp1    = zeros(Int,structure.num_species)
             temp1[i] = 1
 
-            Σ_R_temp[i,t] += c_mnFULL(structure,variables,temp1,temp1,t+1)./h1[t]
-            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1)./h1[t]
-            Σ_B_temp[i,t] += 2*c_mnFULL(structure,variables,2*temp1,temp0,t+1)./h1[t]
+            Σ_R_temp[i,t] += c_mnFULL(structure,variables,temp1,temp1,t+1).*_invw(h1[t])
+            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1).*_invw(h1[t])
+            Σ_B_temp[i,t] += 2*c_mnFULL(structure,variables,2*temp1,temp0,t+1).*_invw(h1[t])
 
         end
 
@@ -472,9 +475,9 @@ function self_energy_SBR_mixed!(structure, variables, times, h1, h2 , t, t′)
             temp1    = zeros(Int,structure.num_species)
             temp1[i] = 1
 
-            Σ_R_temp[i,t] += c_mnFULL(structure,variables,temp1,temp1,t+1)./h1[t]
-            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1)./h1[t]
-            Σ_B_temp[i,t] += 2*c_mnFULL(structure,variables,2*temp1,temp0,t+1)./h1[t]
+            Σ_R_temp[i,t] += c_mnFULL(structure,variables,temp1,temp1,t+1).*_invw(h1[t])
+            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1).*_invw(h1[t])
+            Σ_B_temp[i,t] += 2*c_mnFULL(structure,variables,2*temp1,temp0,t+1).*_invw(h1[t])
 
         end
 
@@ -503,7 +506,7 @@ function self_energy_SBR_mixed!(structure, variables, times, h1, h2 , t, t′)
             c2N      = 2*collect(c_mnFULL(structure,variables,2*temp1,n′,t+1) for n′ in n_listNEW_μ)
 
             Σ_μ_temp[i,1:t] .+= block_vec_mat_mul_single_sp(c1N,Ξ2)[t,1:t]
-            Σ_B_temp[i,t] += dot(c2N,Ξ_B)./h1[t]
+            Σ_B_temp[i,t] += dot(c2N,Ξ_B).*_invw(h1[t])
 
         end
 
@@ -624,16 +627,16 @@ function self_energy_SBR_mixed_cross_noC!(structure, variables, times, h1, h2 , 
             temp1    = zeros(Int,structure.num_species)
             temp1[i] = 1
 
-            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1)./h1[t]
+            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1).*_invw(h1[t])
 
             for i_2 in 1:structure.num_species
 
                 temp2    = zeros(Int,structure.num_species)
                 temp2[i_2] = 1
                 
-                Σ_R_temp[i,i_2,t] += c_mnFULL(structure,variables,temp1,temp2,t+1)./h1[t]
+                Σ_R_temp[i,i_2,t] += c_mnFULL(structure,variables,temp1,temp2,t+1).*_invw(h1[t])
                 
-                Σ_B_temp[i,i_2,t] += prod(factorial.(temp1.+temp2))*c_mnFULL(structure,variables,temp1.+temp2,temp0,t+1)./h1[t]
+                Σ_B_temp[i,i_2,t] += prod(factorial.(temp1.+temp2))*c_mnFULL(structure,variables,temp1.+temp2,temp0,t+1).*_invw(h1[t])
             end
         end
 
@@ -695,7 +698,7 @@ function self_energy_SBR_mixed_cross_noC!(structure, variables, times, h1, h2 , 
 
                     c2N = prod(factorial.(temp1.+temp2)).*collect(c_mnFULL(structure, variables, temp1 .+ temp2, n′, t+1) for n′ in n_listNEW_R)
                     
-                    Σ_B_temp[i,j,t] += dot(c2N,Ξ_B)./h1[t]
+                    Σ_B_temp[i,j,t] += dot(c2N,Ξ_B).*_invw(h1[t])
 
                 end
                         
@@ -795,16 +798,16 @@ function self_energy_alpha2_cross!(structure, variables, times, h1, h2 , t, t′
             temp1    = zeros(Int,structure.num_species)
             temp1[i] = 1
 
-            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1)./h1[t]
+            Σ_μ_temp[i,t] += c_mnFULL(structure,variables,temp1,temp0,t+1).*_invw(h1[t])
 
             for i_2 in 1:structure.num_species
 
                 temp2    = zeros(Int,structure.num_species)
                 temp2[i_2] = 1
                 
-                Σ_R_temp[i,i_2,t] += c_mnFULL(structure,variables,temp1,temp2,t+1)./h1[t]
+                Σ_R_temp[i,i_2,t] += c_mnFULL(structure,variables,temp1,temp2,t+1).*_invw(h1[t])
                 
-                Σ_B_temp[i,i_2,t] += prod(factorial.(temp1.+temp2))*c_mnFULL(structure,variables,temp1.+temp2,temp0,t+1)./h1[t]
+                Σ_B_temp[i,i_2,t] += prod(factorial.(temp1.+temp2))*c_mnFULL(structure,variables,temp1.+temp2,temp0,t+1).*_invw(h1[t])
             end
         end
 
@@ -856,7 +859,7 @@ function self_energy_alpha2_cross!(structure, variables, times, h1, h2 , t, t′
 
                     c2N = prod(factorial.(temp1.+temp2)).*collect(c_mnFULL(structure, variables, temp1 .+ temp2, n′, t+1) for n′ in n_listNEW_R)
                     
-                    Σ_B_temp[i,j,t] += dot(c2N,Ξ_B)./h1[t]
+                    Σ_B_temp[i,j,t] += dot(c2N,Ξ_B).*_invw(h1[t])
                 end
                         
             end

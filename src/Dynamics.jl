@@ -33,6 +33,9 @@ Solve the memory-corrected dynamics for a chemical reaction network.
 - `qmin::Float64 = 1//5`: Minimum step size shrink factor
 - `γ::Float64 = 9//10`: Safety factor for step size adaptation
 - `kmax_vie::Int = k_max ÷ 2`: Maximum order for Volterra integral equations
+- `maxwall::Float64 = Inf`: Stop the solver after this many seconds of wall time
+- `kbkwargs...`: Any other keywords are passed on to `KadanoffBaym.kbsolve!`
+  (e.g. `quadrature` in KadanoffBaym 1.6)
 
 ## Output
 - `verbose::Bool = false`: Print the time `t` reached at every accepted step, and the
@@ -185,7 +188,7 @@ ylabel("Var[P(t)]")
 - [KadanoffBaym.jl](https://nonequilibriumdynamics.github.io/KadanoffBaym.jl/): Underlying solver
 - [Catalyst.jl](https://docs.sciml.ai/Catalyst/stable/): Reaction network DSL
 """
-function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart=0., atol=1e-3, rtol=1e-2, k_max = 12, dtini = 0.0, dtmax = Inf, qmax=5, qmin=1 // 5, γ=9 // 10, kmax_vie = k_max ÷ 2, verbose=false)
+function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart=0., atol=1e-3, rtol=1e-2, k_max = 12, dtini = 0.0, dtmax = Inf, qmax=5, qmin=1 // 5, γ=9 // 10, kmax_vie = k_max ÷ 2, verbose=false, maxwall=Inf, kbkwargs...)
     
     #Define which self-energy to use:
     if variables.response_type == "single"
@@ -212,7 +215,8 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
     end
 
     # Progress output: KadanoffBaym calls `stop` after every accepted step
-    stop = verbose ? (x -> (println("t: $(x[end])"); flush(stdout); false)) : (x -> false)
+    t_wall0 = time()
+    stop = x -> (verbose && (println("t: $(x[end])"); flush(stdout)); time() - t_wall0 > maxwall)
 
     if variables.response_type == "single"
         solve = () -> kbsolve!(
@@ -226,7 +230,7 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
         stop = stop,
         v0 = [variables.μ],
         f1! = (x...) -> f1!(structure, variables, x...),
-        kmax = k_max, dtini = dtini, dtmax = dtmax, qmax = qmax, qmin = qmin, γ = γ,kmax_vie=kmax_vie)
+        kmax = k_max, dtini = dtini, dtmax = dtmax, qmax = qmax, qmin = qmin, γ = γ,kmax_vie=kmax_vie, kbkwargs...)
         sol = verbose ? (@time solve()) : solve()
 
         #Calculate C here separately for the calculation at the last time step!
@@ -296,7 +300,7 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
         stop = stop,
         v0 = [variables.μ],
         f1! = (x...) -> f1!(structure, variables, x...),
-        kmax = k_max, dtini = dtini, dtmax = dtmax, qmax = qmax, qmin = qmin, γ = γ,kmax_vie=kmax_vie)
+        kmax = k_max, dtini = dtini, dtmax = dtmax, qmax = qmax, qmin = qmin, γ = γ,kmax_vie=kmax_vie, kbkwargs...)
         sol = verbose ? (@time solve()) : solve()
 
         #Calculate C here separately for the calculation at the last time step!
@@ -358,7 +362,7 @@ function solve_dynamics!(structure,variables; selfEnergy="gSBR", tmax=1., tstart
     return sol
 end
 
-function integrate1(hs::Vector, t1, Σ::GreenFunction, μ::GreenFunction; tmax=t1)
+function integrate1(hs::AbstractVector, t1, Σ::GreenFunction, μ::GreenFunction; tmax=t1)
     """
     To integrate the self-energy correction to the mean
     """
@@ -372,7 +376,7 @@ function integrate1(hs::Vector, t1, Σ::GreenFunction, μ::GreenFunction; tmax=t
     return retval
 end
 
-function integrate2(hs::Vector, t1, t2, Σ::GreenFunction, R::GreenFunction, μ::GreenFunction; tmax=t1)
+function integrate2(hs::AbstractVector, t1, t2, Σ::GreenFunction, R::GreenFunction, μ::GreenFunction; tmax=t1)
     """
     To integrate the self-energy corrections to the response
     """
@@ -390,7 +394,7 @@ function integrate2(hs::Vector, t1, t2, Σ::GreenFunction, R::GreenFunction, μ:
     return retval
 end
 
-function integrate2_cross(hs::Vector, t1, t2, Σ::GreenFunction, R, μ::GreenFunction; tmax=t1)
+function integrate2_cross(hs::AbstractVector, t1, t2, Σ::GreenFunction, R, μ::GreenFunction; tmax=t1)
     """
     To integrate the self-energy corrections to the response
     """
