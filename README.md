@@ -122,3 +122,16 @@ M. Harsh and P. Sollich, [*Dynamical Variational Theory of Stochastic Reaction N
 ## License
 
 This project is licensed under the MIT License; see the [LICENSE](LICENSE) file for details.
+
+## How it works
+
+![Schematic of the dynamical variational theory implemented in Achedmy.jl](docs/src/assets/method_schematic.png)
+
+**Dynamical variational theory of stochastic reaction networks** (Fig. 1 of the [paper](https://arxiv.org/abs/2611.25491)).
+**(a)** A reaction network, here $X_1+X_2\to X_3$, $X_3\to X_1$, $\varnothing\to X_2$, with stoichiometric matrix $S_{i\beta}=s_i^\beta-r_i^\beta$ and possibly time-dependent rates $k_\beta(\tau)$. The stochastic dynamics produces discrete copy-number trajectories $n_i(\tau)$, their means $\mu_i(\tau)$ and a time-dependent distribution $P(\mathbf{n},\tau)$. Mass-action kinetics (MAK, dashed) neglects fluctuations and, at low copy numbers, departs from the true means.
+**(b)** The Doi–Peliti mapping replaces each $n_i(\tau)$ by a pair of fields $\phi_i,\tilde\phi_i$. Birth and death reactions give a Gaussian action $S_0$; all other reactions give interactions $S_{\rm int}$, scaled by $\alpha$. A Legendre transform gives the extended Plefka free energy $\Gamma$, the path integral constrained to fixed means $\mu$, two-time correlations $C$ and causal responses $R$. The interacting system ($\alpha=1$) is matched to a Gaussian system with effective fields ($\alpha=0$) that has the same $\mu$, $C$ and $R$.
+**(c)** $\Gamma$ as a landscape over trajectories of $\mu$, $C$, $R$. Its slope gives the conjugate fields, and the physical dynamics sits at its stationary point, $\delta\Gamma/\delta(\mu,C,R)=0$.
+**(d)** The Plefka expansion $\Gamma_\alpha=\Gamma^0+\alpha\Gamma^1+\frac{\alpha^2}{2}\Gamma^2+\cdots$ at fixed $\mu$, $C$, $R$. The effective fields tilt the Gaussian landscape $\Gamma^0$ and move its stationary point towards that of the exact $\Gamma$: partly for the MAK field, much closer for the gSBR fields.
+**(e)** The effective fields carry memory: the kernel $\hat R^{\rm eff}(\tau,\tau')$ feeds the past $\tau'<\tau$ back into the dynamics at time $\tau$. The closures in Achedmy are MAK [$O(\alpha)$], MCA [$O(\alpha^2)$, a single bubble] and gSBR, which resums an infinite subseries of bubble chains (SBR is its single-species variant).
+**(f)** $\mu$, $C$ and $R$ determine the effective fields, which in turn determine $\mu$, $C$ and $R$. Achedmy integrates these self-consistent two-time equations forward in time with adaptive steps, using KadanoffBaym.jl.
+**(g)** The outputs: means and variances, non-stationary lagged correlations $\langle\delta n_i(\tau)\,\delta n_j(\tau')\rangle$, and self- and cross-responses $R_{ij}(\tau,\tau')$, available as `variables.μ`, `variables.N` and `variables.R` after `solve_dynamics!`. Curves in (c)–(g) are schematic.
